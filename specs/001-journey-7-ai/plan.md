@@ -12,12 +12,18 @@
 **Language/Version**: Dart 3.5 (Flutter 3.24 stable), Java 21 (backend services)
 **Primary Dependencies**: Flutter SDK, Riverpod 2.x, Dio 5.x, Firebase Core/Auth/Firestore/Storage, OpenAI official Java SDK v4.x, LangChain4j with Quarkus extensions (optional Vertex AI fallback)
 **Storage**: Firebase Firestore (structured data), Firebase Storage (media), device-side SQLite queue for offline staging
+**Offline Strategy**: 离线模式下用户可查看本地已缓存的事件（包括完整内容和插画），可创建新事件但仅保存文本和照片到本地队列（显示"待同步"状态），AI处理（预览生成、插画生成、周总结）必须等待网络恢复后在云端完成。网络恢复时自动同步本地队列到云端并触发AI处理
 **Testing**: flutter_test, integration_test, golden_toolkit, mocktail, Firebase emulator suite
 **Target Platform**: Android 14 (API 34) 优先，iOS 17+ 兼容；后续扩展到其他平台
 **Project Type**: Cross-platform mobile app with supporting backend services
-**Performance Goals**: 事件预览 P50 ≤ 2s/P95 ≤ 4s；插画卡片 P50 ≤ 3s/P95 ≤ 6s；周总结生成 ≤ 5s
+**Team Structure**: 2人协作开发
+  - 角色A: 主攻Flutter移动端（UI实现、客户端逻辑、离线同步、前端测试）
+  - 角色B: 主攻Java后端服务（AI集成、API开发、数据治理、后端测试）
+  - 协作模式: 前后端并行开发，关键集成点双人协作
+**Performance Goals**: 事件预览生成 P50 ≤ 2s/P95 ≤ 4s；插画事件卡生成 P50 ≤ 3s/P95 ≤ 6s；端到端总时长（含用户确认操作）P50 ≤ 5s/P95 ≤ 10s；周总结生成 ≤ 5s
 **Constraints**: 隐私教育卡必选、HTTPS/TLS1.3、端到端加密敏感资源、离线队列支持、统一云端存储策略透明
 **Scale/Scope**: MVP 覆盖约 12 个主要界面（记录、预览、周视图、详情、分享、设置等），面向首批 5k 试点用户，支持每周≤20条事件
+**Timeline**: 预计10周完成MVP（Phase 1-10，基于2人并行工作负载）
 
 ## Constitution Check
 
