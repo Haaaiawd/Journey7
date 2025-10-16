@@ -1,0 +1,372 @@
+openapi: 3.1.0
+info:
+  title: Journey 7 API
+  version: 0.1.0
+  description: >-
+    Service APIs supporting AI-assisted journaling, including event capture via OpenAI models,
+    weekly summaries, sharing, and analytics ingestion. Primary AI provider: OpenAI API (GPT-4o, DALL-E 3).
+    Optional fallback: Google Vertex AI.
+servers:
+  - url: https://api.journey7.app/v1
+    description: Production
+  - url: https://staging-api.journey7.app/v1
+    description: Staging
+security:
+  - bearerAuth: []
+tags:
+  - name: Events
+  - name: Weeks
+  - name: Sharing
+  - name: Analytics
+paths:
+  /events/preview:
+    post:
+      tags: [Events]
+      summary: Generate event preview via AI extraction
+      operationId: createEventPreview
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventPreviewRequest'
+      responses:
+        '201':
+          description: Preview created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventPreviewResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /events:
+    post:
+      tags: [Events]
+      summary: Confirm preview and create event record
+      operationId: createEvent
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventCreateRequest'
+      responses:
+        '201':
+          description: Event created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventResponse'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '409': { description: Duplicate event for date }
+    get:
+      tags: [Events]
+      summary: List events for a week
+      operationId: listEvents
+      parameters:
+        - name: weekId
+          in: query
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Events retrieved
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/EventResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /events/{eventId}:
+    patch:
+      tags: [Events]
+      summary: Edit event title/summary/date
+      operationId: updateEvent
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventUpdateRequest'
+      responses:
+        '200': { $ref: '#/components/responses/UpdateAck' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Events]
+      summary: Delete event and soft-delete related media
+      operationId: deleteEvent
+      parameters:
+        - name: eventId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '204': { description: Deleted }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /weeks/{weekId}:
+    get:
+      tags: [Weeks]
+      summary: Retrieve week summary and events
+      operationId: getWeek
+      parameters:
+        - name: weekId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Week data
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WeekResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /weeks/{weekId}/close:
+    post:
+      tags: [Weeks]
+      summary: Trigger weekly closure summary + badge generation
+      operationId: closeWeek
+      parameters:
+        - name: weekId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '202':
+          description: Summary generation started
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  jobId:
+                    type: string
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /share/cards:
+    post:
+      tags: [Sharing]
+      summary: Generate shareable card images
+      operationId: createShareCard
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareCardRequest'
+      responses:
+        '201':
+          description: Share card created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShareCardResponse'
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/UnprocessableEntity' }
+  /analytics/events:
+    post:
+      tags: [Analytics]
+      summary: Upload anonymized weekly aggregates
+      operationId: submitAnalytics
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AnalyticsPayload'
+      responses:
+        '202': { description: Accepted }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  responses:
+    BadRequest:
+      description: Invalid input
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Authentication required
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntity:
+      description: Semantic validation failed
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UpdateAck:
+      description: Update applied
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              success:
+                type: boolean
+              updatedAt:
+                type: string
+                format: date-time
+  schemas:
+    ErrorResponse:
+      type: object
+      properties:
+        code: { type: string }
+        message: { type: string }
+        details:
+          type: array
+          items:
+            type: string
+    EventPreviewRequest:
+      type: object
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 4000
+        photoIds:
+          type: array
+          maxItems: 9
+          items:
+            type: string
+        clientContext:
+          type: object
+          properties:
+            timezone: { type: string }
+            platform: { type: string }
+    EventPreviewResponse:
+      type: object
+      properties:
+        previewId: { type: string }
+        isValid: { type: boolean }
+        title: { type: string }
+        summary: { type: string }
+        normalizedDate: { type: string, format: date }
+        topics:
+          type: array
+          items: { type: string }
+        latencyMs: { type: integer }
+        reason:
+          type: string
+          description: Populated when isValid=false
+    EventCreateRequest:
+      type: object
+      required: [previewId, confirmation]
+      properties:
+        previewId: { type: string }
+        confirmation:
+          type: object
+          required: [title, summary, normalizedDate]
+          properties:
+            title: { type: string, maxLength: 24 }
+            summary: { type: string, maxLength: 120 }
+            normalizedDate: { type: string, format: date }
+            topics:
+              type: array
+              items: { type: string }
+            regenerateIllustration:
+              type: boolean
+              default: false
+    EventResponse:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        weekId: { type: string }
+        title: { type: string }
+        summary: { type: string }
+        normalizedDate: { type: string, format: date }
+        topics:
+          type: array
+          items: { type: string }
+        illustrationUrl: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    EventUpdateRequest:
+      type: object
+      properties:
+        title: { type: string, maxLength: 24 }
+        summary: { type: string, maxLength: 120 }
+        normalizedDate: { type: string, format: date }
+    WeekResponse:
+      type: object
+      properties:
+        id: { type: string }
+        userId: { type: string }
+        startDate: { type: string, format: date }
+        endDate: { type: string, format: date }
+        eventsCount: { type: integer }
+        recordedDays: { type: integer }
+        isClosed: { type: boolean }
+        summaryText: { type: string }
+        badgeUrl: { type: string }
+        events:
+          type: array
+          items:
+            $ref: '#/components/schemas/EventResponse'
+    ShareCardRequest:
+      type: object
+      required: [type, sourceId, variant]
+      properties:
+        type:
+          type: string
+          enum: [EVENT_CARD, WEEK_CARD]
+        sourceId: { type: string }
+        variant:
+          type: string
+          enum: [social-square, social-portrait]
+        includeWatermark:
+          type: boolean
+          default: true
+    ShareCardResponse:
+      type: object
+      properties:
+        cardId: { type: string }
+        imageUrl: { type: string }
+        dimensions: { type: string }
+    AnalyticsPayload:
+      type: object
+      required: [userHash, weekNumber, weekRecords, topicDistribution]
+      properties:
+        userHash: { type: string }
+        weekNumber: { type: string }
+        weekRecords: { type: integer }
+        topicDistribution:
+          type: object
+          additionalProperties:
+            type: integer
+        avgSessionTimeSec: { type: integer }
+        reportedAt: { type: string, format: date-time }
